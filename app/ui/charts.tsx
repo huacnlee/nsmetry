@@ -1,7 +1,10 @@
 /**
  * Chart wrappers on `nsh/base/plot` (no chart package): every screen draws its series through these,
- * so the look (one brand line on a soft area, a dashed faint comparison, hairline grid, muted 11pt
- * axis labels) and the motion stay one system.
+ * so the look and the motion stay one system. The look: one smooth brand line over an area that fades
+ * from `chart-area` to nothing, a dotted faint comparison, a dotted grid on a solid baseline, the value
+ * axis on the right in muted 11pt figures, the peak ringed and labelled, and a hover dot that is a
+ * light dot in a soft ring of the series' color. Bars are `chart-dim` with the tallest in full brand,
+ * labelled at its top.
  *
  * Motion: the series draws in from the leading edge over `slow` (360ms) on the soft curve when the
  * data's identity changes (`generation`: a new range, metric or filter); a domain change glides over
@@ -11,7 +14,7 @@
  */
 import type { JSX } from "nsh";
 import { signal, token, View } from "nsh";
-import { Area, Bar, Cell, Grid, Line, Plot, PlotAxis } from "nsh/base/plot";
+import { Area, Bar, Cell, Grid, Line, Plot, PlotAxis, PlotLabel } from "nsh/base/plot";
 import { Txt } from "./text";
 import { motion, type } from "./tokens";
 
@@ -37,8 +40,21 @@ export function tickIndices(length: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => Math.round(i * step));
 }
 
+/** The dotted grid every chart draws its value ticks with. */
+const gridStyle = { strokeWidth: 1, strokeDasharray: "2 4" };
+
+/** The index of the largest positive value, or -1 when there is none. */
+export function peakIndex(values: number[]): number {
+  let at = -1;
+  let top = 0;
+  values.forEach((v, i) => {
+    if (v > top) { top = v; at = i; }
+  });
+  return at;
+}
+
 /**
- * A line + soft area time series with an optional dashed comparison line, an x axis of the labels
+ * A line + fading area time series with an optional dashed comparison line, an x axis of the labels
  * and a y axis of `format`ted values. The tooltip shows the row under the pointer.
  */
 export function TimeSeries(props: {
@@ -64,8 +80,9 @@ export function TimeSeries(props: {
   const second = () => props.secondary === "series";
   // The row under the pointer, for the tooltip: a signal, so the tooltip's bindings follow it.
   const hovered = signal<number | null>(null);
+  const peak = () => peakIndex(props.points.map((p) => p.cur));
   return (
-    <View testID={props.testID} style={{ height: props.height ?? 220 }} class="pl-1">
+    <View testID={props.testID} style={{ height: props.height ?? 220 }}>
       <Plot
         data={props.points}
         y="cur"
@@ -75,26 +92,35 @@ export function TimeSeries(props: {
         appearGeneration={props.generation ?? 0}
         accessibilityLabel={props.accessibilityLabel}
         crossLineClass="w-px bg-border-strong"
-        dotClass="h-2 w-2 rounded-full bg-brand border-2 border-background"
-        class="flex-1 text-brand stroke-border"
-        style={{ marginLeft: 36, marginBottom: 20 }}
+        dotClass="h-2.5 w-2.5 rounded-full bg-foreground outline-4 outline-chart-area"
+        class="flex-1 text-brand"
+        style={{ marginRight: 40, marginBottom: 22, marginTop: 18 }}
         onHoverChange={(e) => hovered.set(e.index)}
         tooltipContent={<ChartTooltip points={props.points} index={hovered} format={props.format} compareLabel={props.compareLabel} label={props.label} />}
       >
-        <Grid ticks={4} class="stroke-border" />
-        <Area y1="cur" curve="linear" class="fill-brand-soft" />
+        <Grid ticks={4} class="stroke-border" style={gridStyle} />
+        <Area y1="cur" backgroundClass="bg-linear-to-b from-chart-area to-transparent" hoverDotClass="hidden" />
         <If when={hasPrev() && !second()}>
-          <Line y={(d: SeriesPoint) => d.prev ?? Number.NaN} curve="linear" class="stroke-compare" style={{ strokeWidth: 1.5, strokeDasharray: "4 4" }} hoverDotClass="h-1.5 w-1.5 rounded-full bg-compare" />
+          <Line y={(d: SeriesPoint) => d.prev ?? Number.NaN} class="stroke-compare" style={{ strokeWidth: 1.5, strokeDasharray: "2 4" }} hoverDotClass="h-1.5 w-1.5 rounded-full bg-compare" />
         </If>
         <If when={hasPrev() && second()}>
-          <Line y={(d: SeriesPoint) => d.prev ?? Number.NaN} curve="linear" class="stroke-chart-2" style={{ strokeWidth: 2 }} hoverDotClass="h-2 w-2 rounded-full bg-chart-2 border-2 border-background" />
+          <Line y={(d: SeriesPoint) => d.prev ?? Number.NaN} class="stroke-chart-2" style={{ strokeWidth: 2 }} hoverDotClass="h-2.5 w-2.5 rounded-full bg-foreground outline-4 outline-border-strong" />
         </If>
-        <Line y="cur" curve="linear" class="stroke-brand" style={{ strokeWidth: 2 }} />
-        <PlotAxis placement="left" ticks={4} format={(v) => props.format(v)} labelClass="pr-2 text-faint" labelStyle={type.micro} />
+        <Line y="cur" class="stroke-brand" style={{ strokeWidth: 2 }} />
+        <If when={peak() >= 0}>
+          {/* The peak: a ring on the line and its value above it. */}
+          <Line y={(d: SeriesPoint, i: number) => (i === peak() ? d.cur : Number.NaN)} dot dotClass="h-2 w-2 rounded-full bg-background border-2 border-brand" hoverDotClass="hidden" style={{ strokeWidth: 0 }} />
+          <PlotLabel
+            class="text-foreground"
+            texts={[{ text: props.format(props.points[peak()]?.cur ?? 0), x: peak(), y: props.points[peak()]?.cur ?? 0, align: "center", class: "-translate-y-full pb-1.5", style: { ...type.micro, fontWeight: "500" } }]}
+          />
+        </If>
+        <PlotAxis placement="right" ticks={4} format={(v) => props.format(v)} labelClass="pl-2 text-faint" labelStyle={type.micro} />
         <PlotAxis
           placement="bottom"
           tickValues={tickIndices(props.points.length, 6)}
           format={(v) => props.points[v]?.label ?? ""}
+          lineClass="h-px bg-border-strong"
           labelClass="pt-1.5 text-faint" labelStyle={type.micro}
         />
       </Plot>
@@ -118,7 +144,7 @@ function ChartTooltip(props: { points: SeriesPoint[]; index: () => number | null
   );
 }
 
-/** Vertical bars of one series (hours of day, retention), the hovered one standing out. */
+/** Vertical bars of one series (hours of day, retention): dim bars, the tallest in full brand with its value on top. */
 export function Bars(props: {
   rows: { label: string; value: number }[];
   format: (value: number) => string;
@@ -126,23 +152,35 @@ export function Bars(props: {
   height?: number;
   accessibilityLabel: string;
 }) {
+  const peak = () => peakIndex(props.rows.map((r) => r.value));
   return (
     <View style={{ height: props.height ?? 180 }}>
       <Plot
         data={props.rows}
         y="value"
-        xScale={{ type: "band", paddingInner: 0.25 }}
+        xScale={{ type: "band", paddingInner: 0.35 }}
+        // Theme tokens, read in a binding so the colors follow light and dark.
+        colorScale={{ type: "ordinal", domain: ["rest", "peak"], range: [token("chart-dim"), token("brand")] }}
         motion={plotMotion}
         appearGeneration={props.generation ?? 0}
         accessibilityLabel={props.accessibilityLabel}
         crossLineClass="w-full bg-hover"
-        class="flex-1 text-brand"
-        style={{ marginLeft: 36, marginBottom: 20 }}
+        class="flex-1"
+        style={{ marginRight: 40, marginBottom: 22, marginTop: 18 }}
       >
-        <Grid ticks={4} class="stroke-border" />
-        <Bar value="value" cornerRadii={{ topLeft: 3, topRight: 3 }} stagger={0.3} inactiveOpacity={0.55} class="fill-brand" />
-        <PlotAxis placement="left" ticks={4} format={(v) => props.format(v)} labelClass="pr-2 text-faint" labelStyle={type.micro} />
-        <PlotAxis placement="bottom" tickValues={tickIndices(props.rows.length, 8)} format={(v) => props.rows[v]?.label ?? ""} labelClass="pt-1.5 text-faint" labelStyle={type.micro} />
+        <Grid ticks={4} class="stroke-border" style={gridStyle} />
+        <Bar
+          value="value"
+          color={(_d: { value: number }, i: number) => (i === peak() ? "peak" : "rest")}
+          label={(d: { value: number }, i?: number) => (i === peak() ? props.format(d.value) : "")}
+          labelClass="pb-1 text-foreground"
+          labelStyle={{ ...type.micro, fontWeight: "500" }}
+          cornerRadii={{ topLeft: 2, topRight: 2 }}
+          stagger={0.3}
+          inactiveOpacity={0.55}
+        />
+        <PlotAxis placement="right" ticks={4} format={(v) => props.format(v)} labelClass="pl-2 text-faint" labelStyle={type.micro} />
+        <PlotAxis placement="bottom" tickValues={tickIndices(props.rows.length, 8)} format={(v) => props.rows[v]?.label ?? ""} lineClass="h-px bg-border-strong" labelClass="pt-1.5 text-faint" labelStyle={type.micro} />
       </Plot>
     </View>
   );
@@ -160,8 +198,8 @@ export function Sparkline(props: { values: number[]; tone?: "brand" | "muted"; g
       appearGeneration={props.generation ?? 0}
       class={`flex-1 ${props.tone === "muted" ? "text-faint" : "text-brand"}`}
     >
-      <Area y1="v" curve="linear" class={props.tone === "muted" ? "fill-hover" : "fill-brand-soft"} />
-      <Line y="v" curve="linear" style={{ strokeWidth: 1.5 }} class={props.tone === "muted" ? "stroke-faint" : "stroke-brand"} />
+      <Area y1="v" backgroundClass={props.tone === "muted" ? "bg-linear-to-b from-hover to-transparent" : "bg-linear-to-b from-chart-area to-transparent"} />
+      <Line y="v" style={{ strokeWidth: 1.5 }} class={props.tone === "muted" ? "stroke-faint" : "stroke-brand"} />
     </Plot>
   );
 }

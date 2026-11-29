@@ -1,6 +1,6 @@
 name: Set up nsh
 description: >
-  Puts on PATH the nsh CLI and the runtime for one target, from a pinned NSH release (`version`), and the
+  Puts on PATH the nsh CLI and the runtime for one target, from an NSH release (`version`, the nightly by default), and the
   toolchains `nsh` needs to build the app's native modules for that target (nsh-icon-lucide and the NsMetry
   NSH SDK are Rust nshms, so every check, test and package compiles Rust). Adapted from Noop's: NsMetry ships
   no Linux runtime of its own, so it takes every runtime as published and never builds NSH from source.
@@ -9,19 +9,28 @@ inputs:
     description: linux, windows, macos, ios, android or web
     required: true
   version:
-    description: The NSH release tag whose CLI and runtimes are used. Pinned so every build of a tag is reproducible.
-    default: v0.7.1
+    description: >
+      The NSH release tag whose CLI and runtimes are used, or `nightly` for the current NSH nightly release
+      (the app uses NSH features that are not in a stable release yet).
+    default: nightly
 runs:
   using: composite
   steps:
-    # A release tag publishes the CLI and every runtime together; the tag keys the cache.
+    # A release publishes the CLI and every runtime together. A version tag keys the cache as is; `nightly` moves
+    # every day, so it is resolved to the commit the current nightly was built from, which keys the cache instead.
     - id: ref
       shell: bash
       env:
+        GH_TOKEN: ${{ github.token }}
         NSH_VERSION: ${{ inputs.version }}
       run: |
-        echo "NSH $NSH_VERSION"
-        echo "sha=$NSH_VERSION" >> "$GITHUB_OUTPUT"
+        sha="$NSH_VERSION"
+        if [ "$NSH_VERSION" = nightly ]; then
+          sha="$(gh release view nightly -R longbridge/nsh --json targetCommitish -q .targetCommitish)"
+          [ -n "$sha" ] || { echo "::error::no NSH nightly release"; exit 1; }
+        fi
+        echo "NSH $NSH_VERSION ($sha)"
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
     # Linux binaries link the image's glibc, so the image is part of the key.
     - id: image
@@ -40,6 +49,7 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         TARGET: ${{ inputs.target }}
+        SHA: ${{ steps.ref.outputs.sha }}
       run: |
         case "$RUNNER_OS-$RUNNER_ARCH" in
           Linux-X64) asset=nsh-linux-x86_64.tar.gz ;;
@@ -59,6 +69,11 @@ runs:
             *) tar xzf "$tmp/$a" -C "$tmp/x" ;;
           esac
         done
+        # The nightly is republished in place: make sure the files are the build the cache key names.
+        if [ "${{ inputs.version }}" = nightly ]; then
+          now="$(gh release view nightly -R longbridge/nsh --json targetCommitish -q .targetCommitish)"
+          [ "$now" = "$SHA" ] || { echo "::error::NSH nightly moved from $SHA to $now during the download; rerun the job"; exit 1; }
+        fi
         rm -rf "$HOME/.nsh-dist" && mkdir -p "$HOME/.nsh-dist"
         cp -R "$tmp/x/nsh/bin" "$tmp/x/nsh/runtime" "$HOME/.nsh-dist/"
 

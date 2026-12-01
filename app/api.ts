@@ -41,8 +41,16 @@ export const DIMS: readonly Dim[] = [
 ];
 export interface Row {
   name: string;
+  /** Pageviews (events: their count; entry/exit: visits). */
   value: number;
+  /** Visitors: a day's distinct visitors with this value, summed over the range's days (docs/api.md). */
+  visits?: number;
 }
+/** What a "Visitors" column shows for a row: its visitors, never its pageviews (an older answer without them: the value). */
+export const visitorsOf = (r: Row): number => r.visits ?? r.value;
+/** Rows ranked by visitors, the order a "Visitors" column reads in (the API ranks by pageviews). */
+export const byVisitors = (rows: readonly Row[]): Row[] =>
+  [...rows].sort((a, b) => visitorsOf(b) - visitorsOf(a) || a.name.localeCompare(b.name));
 /** One `dim:value` filter. */
 export interface Filter {
   dim: Dim;

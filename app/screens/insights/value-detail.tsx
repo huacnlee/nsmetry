@@ -9,7 +9,7 @@
  * the page is in the stack: it is built when pushed and its loads go when it pops.
  */
 import { openUrl, View } from "nsh";
-import type { Dim, Filter } from "../../api";
+import { byVisitors, type Dim, type Filter, visitorsOf } from "../../api";
 import { formatCount } from "../../format";
 import { closeDetail, comparing, currentRange, currentSite, type DetailPage, dimLabels, filterFor, rangeLabels, removeFilter } from "../../store";
 import {
@@ -138,12 +138,12 @@ export function ValueDetail(props: { dim: Dim; value: string; testID: string }) 
             <If when={parts.error()} else={
               <If when={parts()} else={<Skeleton height={60} />}>
                 <If when={(parts()?.breakdowns[d()] ?? []).length > 0} else={<Txt tone="faint">Nothing recorded.</Txt>}>
-                  <Each of={parts()?.breakdowns[d()] ?? []} key={(r) => r.name}>
+                  <Each of={byVisitors(parts()?.breakdowns[d()] ?? [])} key={(r) => r.name}>
                     {(r) => (
                       <BarRow
                         label={displayName(d(), r().name)}
-                        value={formatCount(r().value)}
-                        share={r().value / Math.max(1, ...(parts()?.breakdowns[d()] ?? []).map((x) => x.value))}
+                        value={formatCount(visitorsOf(r()))}
+                        share={visitorsOf(r()) / Math.max(1, ...(parts()?.breakdowns[d()] ?? []).map(visitorsOf))}
                       />
                     )}
                   </Each>

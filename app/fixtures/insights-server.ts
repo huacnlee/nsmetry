@@ -27,7 +27,8 @@ export const summaryBody = {
   },
 };
 
-export const rows: Record<string, { name: string; value: number }[]> = {
+// `value` is pageviews and `visits` visitors (docs/api.md); a row without `visits` shows its value.
+export const rows: Record<string, { name: string; value: number; visits?: number }[]> = {
   path: [{ name: "/", value: 600 }, { name: "/pricing", value: 300 }, { name: "Settings", value: 120 }],
   entry: [{ name: "/", value: 500 }, { name: "/blog/launch", value: 90 }],
   exit: [{ name: "/pricing", value: 200 }],
@@ -39,9 +40,10 @@ export const rows: Record<string, { name: string; value: number }[]> = {
   country: [{ name: "DE", value: 500 }, { name: "JP", value: 200 }, { name: "US", value: 150 }],
   browser: [{ name: "Chrome", value: 500 }, { name: "App", value: 300 }],
   os: [{ name: "macOS", value: 400 }, { name: "iOS", value: 200 }],
-  device: [{ name: "desktop", value: 700 }, { name: "mobile", value: 300 }],
+  // More views on desktop, more visitors on mobile: the lists rank and show visitors.
+  device: [{ name: "desktop", value: 700, visits: 180 }, { name: "mobile", value: 300, visits: 240 }],
   screen: [{ name: "1280+", value: 600 }],
-  app_version: [{ name: "1.2.0", value: 250 }, { name: "1.1.4", value: 50 }],
+  app_version: [{ name: "1.2.0", value: 2500, visits: 250 }, { name: "1.1.4", value: 500, visits: 50 }],
 };
 
 /** The filters a request carries, as `{ dim: value }`. */
@@ -59,7 +61,7 @@ export function filtersOf(url: string): Record<string, string> {
 function breakdown(r: StubRequest): StubResponse {
   const dims = decodeURIComponent(/[?&]dim=([^&]*)/.exec(r.url)?.[1] ?? "").split(",");
   const f = filtersOf(r.url);
-  const out: Record<string, { name: string; value: number }[]> = {};
+  const out: Record<string, { name: string; value: number; visits?: number }[]> = {};
   for (const d of dims) {
     const all = rows[d] ?? [];
     out[d] = f[d] !== undefined ? all.filter((x) => x.name === f[d]) : all;

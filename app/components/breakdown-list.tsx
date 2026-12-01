@@ -6,7 +6,7 @@
  */
 import type { JSX } from "nsh";
 import { resource, signal, View } from "nsh";
-import type { Breakdowns, Dim, Row } from "../api";
+import { type Breakdowns, byVisitors, type Dim, type Row, visitorsOf } from "../api";
 import { formatCount } from "../format";
 import { addFilter, canFilter, api, dimLabels, filterFor, scope } from "../store";
 import { BarRow, EmptyState, Panel, PillTabs, Skeleton, Txt } from "../ui";
@@ -39,8 +39,8 @@ export function BreakdownList(props: {
     (src) => api.breakdown(src.s, src.dims, src.limit),
   );
   const data = props.source ?? own;
-  const rows = (): Row[] => data()?.breakdowns[active()] ?? [];
-  const max = () => Math.max(1, ...rows().map((r) => r.value));
+  const rows = (): Row[] => byVisitors(data()?.breakdowns[active()] ?? []);
+  const max = () => Math.max(1, ...rows().map(visitorsOf));
   const name = (r: Row) => props.formatName?.(active(), r.name) ?? (r.name || "(none)");
 
   return (
@@ -78,8 +78,8 @@ export function BreakdownList(props: {
           {(r) => (
             <BarRow
               label={name(r())}
-              value={formatCount(r().value)}
-              share={r().value / max()}
+              value={formatCount(visitorsOf(r()))}
+              share={visitorsOf(r()) / max()}
               leading={props.leading?.(active(), r().name)}
               onPress={!canFilter(active()) || filterFor(active()) === r().name ? undefined : () => addFilter(active(), r().name)}
               accessibilityHint="Filters every view by this value"

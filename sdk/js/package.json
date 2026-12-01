@@ -46,7 +46,7 @@
     "test": "vitest run --config vitest.config.ts",
     "sync:nsh": "cp src/core.ts ../nsh/src/core.ts",
     "prepublishOnly": "npm run typecheck && npm test && npm run build",
-    "check:pack": "sh scripts/check-pack.sh"
+    "check:pack": "bash scripts/check-pack.sh"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

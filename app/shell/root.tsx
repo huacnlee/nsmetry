@@ -10,6 +10,7 @@
 import type { Component, JSX } from "nsh";
 import { useNsMetry, useScreenTracking } from "nsmetry";
 import { nsmetry, startTelemetry } from "../telemetry";
+import { startUpdateChecks } from "../updates";
 import { safeAreaInsets, View, windowSize } from "nsh";
 import { currentWindow, isAvailable as hasWindow, titleBar } from "nsh/desktop";
 import { Head } from "nsh/web";
@@ -155,6 +156,7 @@ export function Root(props: { screens?: Partial<ScreenMap> }) {
   if (hasWindow) currentWindow().set({ title: "NsMetry", titleBar: { style: "hidden", height: size.topBar } });
   void boot();
   void startTelemetry();
+  startUpdateChecks();
   useNsMetry(nsmetry); // flush on background / quit
   // A screen view per section, and per detail page opened over it.
   useScreenTracking(nsmetry, () => `/${currentSection()}${detailDepth() > 0 ? "/detail" : ""}`);

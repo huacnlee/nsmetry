@@ -11,6 +11,8 @@
 #   nsmetry-android.apk           signed with the release key when the secrets below are set
 #   nsmetry-ios-unsigned.ipa      for sideloading (sign with your own Apple ID: Sideloadly, AltStore)
 #   nsmetry-ios-simulator.zip     NsMetry.app for the iOS Simulator (`xcrun simctl install booted NsMetry.app`)
+#   nsmetry-<version>-<os>-<arch>.tar.gz/.zip  the desktop apps again, for the in-app updater
+#   latest.json                   the update manifest the installed apps check (nsh.json "updater")
 #   sha256sums                    every asset above
 #
 # Secrets (Settings › Secrets and variables › Actions); all optional except where noted:
@@ -18,9 +20,9 @@
 #   ANDROID_KEY_ALIAS             an update signed with a different key, and without these a tag ships a debug-signed APK.
 #   ANDROID_KEYSTORE_PASSWORD
 #   NSH_PACKAGE_KEY               the NSH release signing key and its certificate (`nsh keys`). When both are set,
-#   NSH_PACKAGE_CERT              the release also carries nsmetry-<version>.nshpkg and a signed update manifest
-#                                 (latest.json + latest.json.sig) for NSH's updater. Installed apps follow it once
-#                                 nsh.json has an `updater` block naming its URL and public key.
+#   NSH_PACKAGE_CERT              the update manifest is signed (latest.json.sig) and the release also carries
+#                                 nsmetry-<version>.nshpkg. Without them latest.json is unsigned, which the app
+#                                 accepts from GitHub until nsh.json's "updater" names a publicKey.
 #   CARGO_REGISTRY_TOKEN          publishes the nsmetry crate (sdk/nsh) when its version is new; see `crate` below.
 #   NPM_TOKEN                     publishes the nsmetry npm package (sdk/js) when its version is new; see `npm` below.
 name: Release
@@ -153,38 +155,34 @@ jobs:
           for f in *; do l=$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]'); [ "$f" = "$l" ] || mv "$f" "$l"; done
           ls -l
 
-      - name: Check for the update signing key
-        id: ota
-        env:
-          NSH_PACKAGE_KEY: ${{ secrets.NSH_PACKAGE_KEY }}
-          NSH_PACKAGE_CERT: ${{ secrets.NSH_PACKAGE_CERT }}
-        run: |
-          if [ -n "$NSH_PACKAGE_KEY" ] && [ -n "$NSH_PACKAGE_CERT" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.ota.outputs.enabled == 'true'
-        uses: ./.github/actions/setup-nsh
+      # `nsh update-manifest`, and `nsh publish` when the signing key is set.
+      - uses: ./.github/actions/setup-nsh
         with:
           target: linux
-      # The app's code as a signed package and a manifest pointing at it and at the full downloads above:
-      # installed apps take the package when their runtime can run it, or offer the download otherwise.
-      - name: Sign the update package and write the manifest
-        if: steps.ota.outputs.enabled == 'true'
+      # The manifest installed apps check (nsh.json "updater": the latest release's latest.json): it names the
+      # versioned archives above, which the desktops download and install, and the APK's link for Android. With the
+      # signing key it is signed and also offers the app's code as a signed package.
+      - name: Write the update manifest
         env:
           NSH_PACKAGE_KEY: ${{ secrets.NSH_PACKAGE_KEY }}
           NSH_PACKAGE_CERT: ${{ secrets.NSH_PACKAGE_CERT }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          keys="$RUNNER_TEMP/keys"
-          trap 'rm -rf "$keys"' EXIT
-          (umask 077 && mkdir -p "$keys" && printf '%s\n' "$NSH_PACKAGE_KEY" > "$keys/release.secret")
-          printf '%s\n' "$NSH_PACKAGE_CERT" > "$keys/release.cert"
-          nsh publish --key "$keys/release.secret" --cert "$keys/release.cert" \
-            --build "$GITHUB_RUN_NUMBER" --app-version "$version" -o "$GITHUB_WORKSPACE/assets/nsmetry-$version.nshpkg"
           shopt -s nullglob
-          nsh update-manifest assets/nsmetry-"$version"-*.tar.gz assets/nsmetry-"$version"-*.zip --entry . \
-            --out "$RUNNER_TEMP/manifest" --key "$keys/release.secret" \
-            --package "assets/nsmetry-$version.nshpkg" \
-            --link "android=https://github.com/$GITHUB_REPOSITORY/releases/latest/download/nsmetry-android.apk"
-          mv "$RUNNER_TEMP/manifest/latest.json" "$RUNNER_TEMP/manifest/latest.json.sig" assets/
+          archives=(assets/nsmetry-"$version"-*.tar.gz assets/nsmetry-"$version"-*.zip)
+          [ ${#archives[@]} -gt 0 ] || { echo "::error::no update archives (nsmetry-$version-*) among the assets"; exit 1; }
+          args=(--out "$RUNNER_TEMP/manifest" --link "android=https://github.com/$GITHUB_REPOSITORY/releases/latest/download/nsmetry-android.apk")
+          if [ -n "$NSH_PACKAGE_KEY" ] && [ -n "$NSH_PACKAGE_CERT" ]; then
+            keys="$RUNNER_TEMP/keys"
+            trap 'rm -rf "$keys"' EXIT
+            (umask 077 && mkdir -p "$keys" && printf '%s\n' "$NSH_PACKAGE_KEY" > "$keys/release.secret")
+            printf '%s\n' "$NSH_PACKAGE_CERT" > "$keys/release.cert"
+            nsh publish --key "$keys/release.secret" --cert "$keys/release.cert" \
+              --build "$GITHUB_RUN_NUMBER" --app-version "$version" -o "$GITHUB_WORKSPACE/assets/nsmetry-$version.nshpkg"
+            args+=(--key "$keys/release.secret" --package "assets/nsmetry-$version.nshpkg" --entry .)
+          fi
+          nsh update-manifest "${archives[@]}" "${args[@]}"
+          mv "$RUNNER_TEMP"/manifest/latest.json* assets/
 
       - name: Publish the release
         env:

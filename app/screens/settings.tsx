@@ -16,6 +16,7 @@ import {
   Button, ConfirmDialog, EmptyState, Panel, PropertyList, StatusPill, Switch, Tag, toast, Txt,
 } from "../ui";
 import { setSharingUsage, sharingUsage } from "../telemetry";
+import { appVersion, checkForUpdates } from "../updates";
 import { firstInstallTab, InstallTabs } from "./install";
 import { ScreenFrame } from "./frame";
 import { defaultTrackerSrc, type InstallTarget } from "./settings/snippets";
@@ -39,6 +40,21 @@ function SiteStatus(props: { siteId: number }) {
   );
 }
 
+/** The installed app's version and its "Check for Updates…"; none on the web, where a deploy updates it. */
+function appItems() {
+  const version = appVersion();
+  if (!version) return [];
+  return [{
+    label: "App",
+    value: (
+      <View class="flex-row flex-wrap items-center gap-2">
+        <Txt class="font-mono">{version}</Txt>
+        <Button size="sm" variant="ghost" label="Check for Updates…" onPress={checkForUpdates} testID="check-app-updates" />
+      </View>
+    ),
+  }];
+}
+
 /** The instance: where it is, which version, who is signed in, and whether an update is out. */
 function InstancePanel() {
   const update = () => instance()?.update ?? null;
@@ -46,6 +62,7 @@ function InstancePanel() {
     <Panel title="This instance" testID="instance-panel">
       <PropertyList
         items={[
+          ...appItems(),
           { label: "Server", value: currentServer() || "–", mono: true },
           { label: "Version", value: instance()?.version ?? "–", mono: true },
           {

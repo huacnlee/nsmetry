@@ -7,7 +7,7 @@
  * module level: switching screens back and forth does not ask again.
  */
 import { resource, View } from "nsh";
-import type { WorldMap as WorldShapes } from "../api";
+import { byVisitors, visitorsOf, type WorldMap as WorldShapes } from "../api";
 import { formatCount } from "../format";
 import { addFilter, api, filterFor, openDetail } from "../store";
 import { Button, Card, EmptyState, Skeleton, WorldMap } from "../ui";
@@ -36,10 +36,10 @@ export function GeographyScreen() {
   const world = resource(() => loadWorld());
   const values = () => {
     const out: Record<string, number> = {};
-    for (const r of load()?.breakdowns.country ?? []) if (r.name) out[r.name.toUpperCase()] = r.value;
+    for (const r of load()?.breakdowns.country ?? []) if (r.name) out[r.name.toUpperCase()] = visitorsOf(r);
     return out;
   };
-  const top = () => (load()?.breakdowns.country ?? []).slice(0, 3).map((r) => `${countryName(r.name)} ${formatCount(r.value)}`).join(", ");
+  const top = () => byVisitors(load()?.breakdowns.country ?? []).slice(0, 3).map((r) => `${countryName(r.name)} ${formatCount(visitorsOf(r))}`).join(", ");
   return (
     <ScreenFrame
       testID="screen-geography"

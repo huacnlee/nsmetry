@@ -14,7 +14,7 @@
  */
 import type { JSX } from "nsh";
 import { signal, View } from "nsh";
-import type { Dim, Row } from "../../api";
+import { byVisitors, type Dim, type Row, visitorsOf } from "../../api";
 import { formatCount, formatPercent } from "../../format";
 import { addFilter, canFilter, filterFor } from "../../store";
 import { BarRow, Card, EmptyState, type GlyphName, Panel, Skeleton, Txt, UnderlineTabs } from "../../ui";
@@ -47,8 +47,8 @@ export interface DimensionRowsProps {
 }
 
 export function DimensionRows(props: DimensionRowsProps) {
-  const rows = (): Row[] => props.load()?.breakdowns[props.dim] ?? [];
-  const max = () => Math.max(1, ...rows().map((r) => r.value));
+  const rows = (): Row[] => byVisitors(props.load()?.breakdowns[props.dim] ?? []);
+  const max = () => Math.max(1, ...rows().map(visitorsOf));
   const name = (r: Row) => props.formatName?.(props.dim, r.name) ?? (r.name || "(none)");
   const share = (v: number) => {
     const t = props.total?.();
@@ -84,9 +84,9 @@ export function DimensionRows(props: DimensionRowsProps) {
           {(r) => (
             <BarRow
               label={name(r())}
-              value={formatCount(r().value)}
-              secondary={share(r().value)}
-              share={r().value / max()}
+              value={formatCount(visitorsOf(r()))}
+              secondary={share(visitorsOf(r()))}
+              share={visitorsOf(r()) / max()}
               leading={props.leading?.(props.dim, r().name)}
               onPress={!canFilter(props.dim) || filterFor(props.dim) === r().name ? undefined : () => {
                 const name = r().name;

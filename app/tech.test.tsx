@@ -18,4 +18,21 @@ describe("tech screen", () => {
     await app.waitUntil(() => calls(app, "/api/breakdown").some((r) => r.url.includes("dim=os%2Cdevice%2Ccountry") && r.url.includes("f=app_version:1.2.0")));
     app.dispose();
   });
+
+  test("the Visitors column shows visitors, not pageviews, ranked by them, with shares of the range's visitors", async () => {
+    const app = await open("./App.tsx", { ...desktop, storage: signedIn(), network: server() });
+    await app.press("id:nav-tech");
+    await app.waitFor("role:button[mobile, 240]");
+    // desktop has more pageviews (700) but fewer visitors (180): the column shows 180 and ranks it second.
+    expect(app.shows("role:button[desktop, 180]")).toBe(true);
+    expect(app.shows("role:button[desktop, 700]")).toBe(false);
+    const texts = app.texts();
+    expect(texts.findIndex((t) => t === "mobile")).toBeLessThan(texts.findIndex((t) => t === "desktop"));
+    // 240 of the range's 1,200 visitors; pageviews over visitors would have read 100%.
+    expect(hasText(texts, "20%")).toBe(true);
+    // 2,500 views of 1.2.0 came from 250 visitors.
+    expect(app.shows("role:button[1.2.0, 250]")).toBe(true);
+    expect(hasText(texts, "2,500")).toBe(false);
+    app.dispose();
+  });
 });

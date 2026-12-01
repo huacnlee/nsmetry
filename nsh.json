@@ -17,6 +17,9 @@
   },
   "entry": "app/App.tsx",
   "appearance": "system",
+  "updater": {
+    "github": "huacnlee/nsmetry"
+  },
   "theme": "app/theme.json",
   "capabilities": {
     "network": {

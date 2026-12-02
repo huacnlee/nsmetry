@@ -1,6 +1,6 @@
 [package]
 name = "nsmetry"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 description = "Event analytics for Native Shell (NSH) apps, sent to a self-hosted NsMetry instance: batched, retrying, privacy-first"
@@ -21,4 +21,5 @@ include = ["/Cargo.toml", "/nsh.json", "/README.md", "/LICENSE", "/src/**/*.ts",
 path = "native/src/lib.rs"
 
 [dependencies]
-nsh-core = "0.7.0"
+# Any NSH from 0.7 on: an app on a later NSH builds this crate as it is, with no new release.
+nsh-core = ">=0.7"

@@ -1,6 +1,6 @@
 name: Set up nsh
 description: >
-  Puts on PATH the nsh CLI and the runtime for one target, from an NSH release (`version`, the nightly by default), and the
+  Puts on PATH the nsh CLI and the runtime for one target, from an NSH release (`version`, v0.9.0 by default), and the
   toolchains `nsh` needs to build the app's native modules for that target (nsh-icon-lucide and the NsMetry
   NSH SDK are Rust nshms, so every check, test and package compiles Rust). Adapted from Noop's: NsMetry ships
   no Linux runtime of its own, so it takes every runtime as published and never builds NSH from source.
@@ -10,9 +10,9 @@ inputs:
     required: true
   version:
     description: >
-      The NSH release tag whose CLI and runtimes are used, or `nightly` for the current NSH nightly release
-      (the app uses NSH features that are not in a stable release yet).
-    default: nightly
+      The NSH release tag whose CLI and runtimes are used, or `nightly` for the current NSH nightly release.
+      CI, the demo and the release all build with this one stable release.
+    default: v0.9.0
 runs:
   using: composite
   steps:

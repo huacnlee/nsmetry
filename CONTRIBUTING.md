@@ -22,7 +22,7 @@ NsMetry is in the [README](README.md).
 
 You need Node.js 24 (what CI uses) and, for the app, the [NSH CLI](https://nsh.dev)
 at the version CI pins: `version` in `.github/actions/setup-nsh/action.yml`,
-currently 0.7.1. The Worker side needs no NSH.
+currently 0.9.0. The Worker side needs no NSH.
 
 ```bash
 npm install

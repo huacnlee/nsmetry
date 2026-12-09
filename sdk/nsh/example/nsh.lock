@@ -3,9 +3,8 @@
   "packages": [
     {
       "name": "nsmetry",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "path": "..",
-      "module": "nsmetry/native",
       "exports": {
         "nsmetry": "src/index.ts"
       }

@@ -56,6 +56,7 @@ interface StoredRow {
   batch: string;
   browser: string;
   os: string;
+  ref: string;
   pv: number;
 }
 
@@ -150,6 +151,26 @@ describe('ingest', () => {
     // gets the same uid and the same daily visitor.
     expect(rows[1]!.uid).toBe(rows[0]!.uid);
     expect(rows[1]!.visitor).toBe(rows[0]!.visitor);
+  });
+
+  it('keeps the referring page (host and path) but never its query or fragment', async () => {
+    const refs = [
+      'https://news.ycombinator.com/item?id=42&auth=secret#c1',
+      'https://www.github.com/huacnlee/nsmetry/',
+      'https://google.com/',
+      'https://example.com/pricing',
+      'android-app://com.slack',
+    ];
+    for (const r of refs) {
+      expect((await send({ d: 'example.com', n: 'pageview', u: 'https://example.com/', r })).status).toBe(204);
+    }
+    expect((await storedRows()).map((row) => row.ref).sort()).toEqual([
+      '',
+      '',
+      'github.com/huacnlee/nsmetry',
+      'google.com',
+      'news.ycombinator.com/item',
+    ]);
   });
 
   it('cleans properties: ten flat keys of a safe shape, short scalar values', () => {

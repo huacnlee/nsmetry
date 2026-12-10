@@ -145,7 +145,7 @@ path). Body, JSON:
 | `site` | `domain`, `d` | The site's domain or name, as registered |
 | `name` | `n` | Event name. Default `pageview` |
 | `url` | `path`, `u` | Full URL, or a path such as `/settings`. Default `/` |
-| `referrer` | `r` | Referrer URL; only its host is kept |
+| `referrer` | `r` | Referrer URL; its host and path are kept, the query string and fragment are dropped |
 | `screen_width` | `w` | Screen width in px; bucketed, never stored exactly |
 | `ua` | `user_agent` | Overrides the User-Agent header (native apps) |
 | `user_id` | `uid` | Stable anonymous install/user id. Enables active users and retention; hashed per site, never stored raw |

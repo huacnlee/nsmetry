@@ -156,9 +156,9 @@ jobs:
           ls -l
 
       # `nsh update-manifest`, and `nsh publish` when the signing key is set.
-      - uses: ./.github/actions/setup-nsh
+      - uses: native-shell/setup-nsh@v1
         with:
-          target: linux
+          version: v0.9.0
       # The manifest installed apps check (nsh.json "updater": the latest release's latest.json): it names the
       # versioned archives above, which the desktops download and install, and the APK's link for Android. With the
       # signing key it is signed and also offers the app's code as a signed package.

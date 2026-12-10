@@ -16,66 +16,17 @@ inputs:
 runs:
   using: composite
   steps:
-    # A release publishes the CLI and every runtime together. A version tag keys the cache as is; `nightly` moves
-    # every day, so it is resolved to the commit the current nightly was built from, which keys the cache instead.
-    - id: ref
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        NSH_VERSION: ${{ inputs.version }}
-      run: |
-        sha="$NSH_VERSION"
-        if [ "$NSH_VERSION" = nightly ]; then
-          sha="$(gh release view nightly -R longbridge/nsh --json targetCommitish -q .targetCommitish)"
-          [ -n "$sha" ] || { echo "::error::no NSH nightly release"; exit 1; }
-        fi
-        echo "NSH $NSH_VERSION ($sha)"
-        echo "sha=$sha" >> "$GITHUB_OUTPUT"
+    - id: setup-nsh
+      uses: native-shell/setup-nsh@v1
+      with:
+        version: ${{ inputs.version }}
+        components: ${{ inputs.target == 'ios' && 'ios' || inputs.target == 'android' && 'android' || inputs.target == 'web' && 'web' || '' }}
 
-    # Linux binaries link the image's glibc, so the image is part of the key.
+    # Linux binaries link the image's glibc, so the image is part of the Rust cache key.
     - id: image
       shell: bash
       run: |
         if [ "$RUNNER_OS" = Linux ]; then . /etc/os-release; echo "key=-$ID$VERSION_ID" >> "$GITHUB_OUTPUT"; fi
-
-    - id: cache
-      uses: actions/cache@v4
-      with:
-        path: ~/.nsh-dist
-        key: nsh-dist-${{ runner.os }}-${{ runner.arch }}${{ steps.image.outputs.key }}-${{ inputs.target }}-${{ steps.ref.outputs.sha }}
-
-    - if: steps.cache.outputs.cache-hit != 'true'
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        TARGET: ${{ inputs.target }}
-        SHA: ${{ steps.ref.outputs.sha }}
-      run: |
-        case "$RUNNER_OS-$RUNNER_ARCH" in
-          Linux-X64) asset=nsh-linux-x86_64.tar.gz ;;
-          macOS-ARM64) asset=nsh-macos-arm64.tar.gz ;;
-          Windows-X64) asset=nsh-windows-x86_64.zip ;;
-          *) echo "::error::no NSH ${{ inputs.version }} for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
-        esac
-        assets=("$asset")
-        [ "$TARGET" != ios ] || assets+=(nsh-ios-macos-arm64.tar.gz)
-        tmp="$RUNNER_TEMP/nsh-release"
-        rm -rf "$tmp" && mkdir -p "$tmp/x"
-        for a in "${assets[@]}"; do
-          gh release download "${{ inputs.version }}" -R longbridge/nsh -p "$a" -p "$a.sha256" -D "$tmp"
-          (cd "$tmp" && { sha256sum -c "$a.sha256" 2>/dev/null || shasum -a 256 -c "$a.sha256"; })
-          case "$a" in
-            *.zip) unzip -q -o "$tmp/$a" -d "$tmp/x" ;;
-            *) tar xzf "$tmp/$a" -C "$tmp/x" ;;
-          esac
-        done
-        # The nightly is republished in place: make sure the files are the build the cache key names.
-        if [ "${{ inputs.version }}" = nightly ]; then
-          now="$(gh release view nightly -R longbridge/nsh --json targetCommitish -q .targetCommitish)"
-          [ "$now" = "$SHA" ] || { echo "::error::NSH nightly moved from $SHA to $now during the download; rerun the job"; exit 1; }
-        fi
-        rm -rf "$HOME/.nsh-dist" && mkdir -p "$HOME/.nsh-dist"
-        cp -R "$tmp/x/nsh/bin" "$tmp/x/nsh/runtime" "$HOME/.nsh-dist/"
 
     # `nsh package` needs a JDK and the SDK's platform for Android.
     - if: inputs.target == 'android'
@@ -114,7 +65,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        REF: ${{ steps.ref.outputs.sha }}
+        REF: ${{ steps.setup-nsh.outputs.tag }}
       run: |
         version="$(gh api "repos/longbridge/nsh/contents/Cargo.toml?ref=$REF" -H 'Accept: application/vnd.github.raw' \
           | sed -n 's/^wasm-bindgen = .*"=\([0-9.]*\)".*/\1/p' | head -1)"
@@ -151,12 +102,6 @@ runs:
           ~/.nsh/nshms
           ~/.nsh/builds
           ~/.nsh/target
-        key: nsh-app-rust-${{ runner.os }}-${{ runner.arch }}${{ steps.image.outputs.key }}-${{ inputs.target }}-${{ steps.ref.outputs.sha }}-${{ hashFiles('nsh.lock', 'sdk/nsh/Cargo.lock') }}
+        key: nsh-app-rust-${{ runner.os }}-${{ runner.arch }}${{ steps.image.outputs.key }}-${{ inputs.target }}-${{ steps.setup-nsh.outputs.cachekey }}-${{ hashFiles('nsh.lock', 'sdk/nsh/Cargo.lock') }}
         restore-keys: |
           nsh-app-rust-${{ runner.os }}-${{ runner.arch }}${{ steps.image.outputs.key }}-${{ inputs.target }}-
-
-    - shell: bash
-      run: |
-        bin="$HOME/.nsh-dist/bin"
-        [ "$RUNNER_OS" != Windows ] || bin="$(cygpath -w "$bin")"
-        echo "$bin" >> "$GITHUB_PATH"

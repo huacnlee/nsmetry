@@ -259,7 +259,8 @@ before 0.1.5 need one manual install of a newer release.
 No cookies and no `localStorage` on your websites. A web visitor is a hash of a
 daily random salt, the site, the IP address and the user agent; the salt is
 deleted two days later, the IP address is never stored, raw events are dropped
-within 24 to 48 hours, and only the referrer's hostname is kept. App install ids
+within 24 to 48 hours, and of the referrer only the host and
+path are kept (never its query string). App install ids
 are stored as a per-site hash. The tracker and the SDKs talk only to your
 instance, and the only request the instance makes is the daily update check.
 This is designed to need no consent banner under GDPR, but it is not legal

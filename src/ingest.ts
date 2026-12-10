@@ -112,15 +112,22 @@ function normalizePath(pathname: string): string {
 }
 
 /**
- * Only the referrer's host is kept. Full referrer URLs routinely carry search
- * terms, session tokens and internal paths — storing them would undercut the
- * whole point of the project.
+ * The referring page: host plus path, so the dashboard shows which page sent
+ * the visit, not just which site. The query string and fragment are dropped —
+ * they routinely carry search terms, session tokens and other personal data.
+ * Visits from the site itself count as direct. Most browsers send cross-site
+ * referrers as the origin only (strict-origin-when-cross-origin), so a bare
+ * host is still common; a path appears when the referring site allows it.
  */
-function referrerHost(referrer: string, siteDomain: string): string {
+function referrerPage(referrer: string, siteDomain: string): string {
   if (referrer === '') return '';
   try {
-    const host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, '');
-    return host === siteDomain ? '' : clamp(host, MAX_FIELD_LENGTH);
+    const url = new URL(referrer);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === siteDomain) return '';
+    const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '';
+    return clamp(host + path, MAX_PATH_LENGTH);
   } catch {
     return '';
   }
@@ -248,7 +255,7 @@ function parseEvent(payload: unknown, siteDomain: string, fallbackUa: string): P
     event: {
       name,
       path: normalizePath(target.pathname),
-      ref: referrerHost(pick(body, 'r', 'referrer') ?? '', siteDomain),
+      ref: referrerPage(pick(body, 'r', 'referrer') ?? '', siteDomain),
       screen: screenBucket(body.w ?? body.screen_width),
       utmSource: clamp(params.get('utm_source') ?? '', MAX_FIELD_LENGTH),
       utmMedium: clamp(params.get('utm_medium') ?? '', MAX_FIELD_LENGTH),

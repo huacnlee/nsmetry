@@ -109,6 +109,8 @@ jobs:
               echo "::warning::no ANDROID_KEYSTORE_BASE64: this release's APK is debug-signed; set the keystore secrets before the next one"
             fi
           fi
+          # Since NSH 0.10 a macOS app is signed, and its update archive written, only with --sign; `-` signs ad hoc.
+          [ "$TARGET" != macos ] || args+=(--sign -)
           nsh package --target "$TARGET" -o "$out" "${args[@]}"
           ls -la "$out"
           case "$TARGET" in

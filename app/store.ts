@@ -13,7 +13,7 @@
  *   "appearance"          "system" | "light" | "dark"
  */
 import type { JSX } from "nsh";
-import { batch, computed, platform, setColorScheme, signal, Storage, untracked } from "nsh";
+import { batch, computed, platform, setColorScheme, signal, Storage, untracked, UrlScheme } from "nsh";
 import { createNavStack } from "nsh/base";
 import {
   type Api,
@@ -50,14 +50,18 @@ let demo: Transport | undefined;
 let serverBeforeDemo = "";
 
 /**
- * The page's origin on the web build, where the app is served by the instance it talks to; null on
- * native platforms and in headless tests (no page).
+ * The page's address on the web build; null on native platforms (and in another site's frame, where
+ * NSH gives none). It comes from NSH: the app's own `location` is not the page's, since the web
+ * runtime runs the app in a hidden `about:blank` frame.
  */
-export function pageOrigin(): string | null {
+function pageUrl(): URL | null {
   if (platform.os !== "web") return null;
-  const loc = (globalThis as { location?: { origin?: string } }).location;
-  return typeof loc?.origin === "string" && /^https?:/.test(loc.origin) ? loc.origin : null;
+  const url = UrlScheme.url();
+  return url && /^https?:/.test(url) ? new URL(url) : null;
 }
+
+/** The page's origin on the web build, where the app is served by the instance it talks to; null on native platforms. */
+export const pageOrigin = (): string | null => pageUrl()?.origin ?? null;
 
 /** On the web build the server is the page's origin, so the sign-in form hides the server field. */
 export const serverIsFixed = () => pageOrigin() !== null;
@@ -114,7 +118,7 @@ export async function boot(): Promise<void> {
   if (appearanceSaved === "light" || appearanceSaved === "dark" || appearanceSaved === "system") setAppearance(appearanceSaved, false);
 
   // `?demo` on the web build (the public GitHub Pages demo links there) opens straight into it.
-  if (pageOrigin() && /[?&]demo(=|&|$)/.test((globalThis as { location?: { search?: string } }).location?.search ?? "")) {
+  if (pageUrl()?.searchParams.has("demo")) {
     await enterDemo();
     return;
   }
@@ -199,8 +203,14 @@ async function endSession(reason: string | null) {
   await Storage.removeItem(key).catch(() => undefined);
   // Leaving the demo goes back to the server it was entered from (the page's own origin on the web).
   if (inDemo()) {
-    server.set(pageOrigin() ?? serverBeforeDemo);
-    if (!pageOrigin()) await Storage.setItem("server", server()).catch(() => undefined);
+    const page = pageUrl();
+    server.set(page?.origin ?? serverBeforeDemo);
+    // Without `?demo` in the address, so a reload does not enter the demo again.
+    if (page?.searchParams.has("demo")) {
+      page.searchParams.delete("demo");
+      UrlScheme.setUrl(page.href);
+    }
+    if (!page) await Storage.setItem("server", server()).catch(() => undefined);
   }
 }
 

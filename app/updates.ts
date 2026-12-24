@@ -1,7 +1,7 @@
 /**
  * App updates through NSH's updater: the source is nsh.json's "updater" (the latest GitHub Release's
  * latest.json), and NSH's built-in prompt asks the user. The desktops download, replace the app and
- * restart; Android opens the APK's link. The web, iOS and development runs find nothing.
+ * restart; Android opens the APK's link and iOS the release page. The web and development runs find nothing.
  */
 import { promptForUpdate, shellInfo } from "nsh/updater";
 

@@ -107,7 +107,11 @@ Or skip the install: the web app at your instance's address works in the phone's
 
 ## Upgrade
 
-Close NsMetry and run the installer again. It replaces the app as one unit; when the new copy
+From 0.1.5 on, the desktop apps offer new releases themselves and restart into them: choose
+**Check for Updates…** in **Settings › This instance** (in later versions in the account menu too), or
+wait for the check at start.
+
+By hand: close NsMetry and run the installer again. It replaces the app as one unit; when the new copy
 cannot be put in place, the old one stays. The web app updates itself whenever your instance is
 updated.
 

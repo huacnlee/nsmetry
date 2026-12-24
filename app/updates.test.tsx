@@ -20,7 +20,7 @@ function updater(version: string | null) {
   const prompts: Prompt[] = [];
   const modules = {
     "nsh/updater": {
-      shellInfo: () => ({ version, build: null }),
+      shellInfo: { version, build: null }, // a value: the app calls it synchronously
       promptForUpdate: (options: Prompt) => void prompts.push(options),
     },
   };

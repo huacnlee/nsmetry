@@ -5,6 +5,7 @@
 import { appInfo, openUrl, Scroll, signal, untracked, View } from "nsh";
 import { ApiError, type Dim, RANGES, type RangeId } from "../api";
 import { formatCount } from "../format";
+import { appVersion, checkForUpdates } from "../updates";
 import { isAppSite } from "./nav";
 import {
   addFilter,
@@ -267,7 +268,7 @@ export const projectLinks = [
 
 export const openProjectLink = (url: string) => void openUrl(url).catch(() => undefined);
 
-/** Who is signed in, their role, the appearance, NsMetry's website and GitHub, and sign out. */
+/** Who is signed in, their role, the appearance, NsMetry's website and GitHub, the installed app's updates, and sign out. */
 export function AccountMenu() {
   const user = () => currentUser();
   const initial = () => (user()?.email[0] ?? "?").toUpperCase();
@@ -289,6 +290,9 @@ export function AccountMenu() {
       <Each of={projectLinks}>
         {(l) => <MenuRow testID={`open-${l().id}`} label={l().label} icon={l().icon} onSelect={() => openProjectLink(l().url)} />}
       </Each>
+      <If when={appVersion() !== null}>
+        <MenuRow testID="check-updates" label="Check for Updates…" icon="refresh" onSelect={checkForUpdates} />
+      </If>
       <MenuSep />
       <If when={appInfo().development}>
         <MenuRow label="UI gallery" icon="overview" onSelect={() => go("gallery")} />

@@ -249,9 +249,11 @@ edited one (`ADMIN_EMAIL` in `wrangler.jsonc`, say), put it back before merging.
 From a terminal deploy: `git pull` and `npm run deploy`.
 
 The apps update themselves from this repository's releases: the desktop apps
-(0.1.5 and later) check at start and every few hours, ask, then download, replace
-themselves and restart; **Settings › This instance › Check for Updates…** checks
-now. Android opens the new APK. The web app updates with your instance. Apps
+(0.1.5 and later) check at start and every few hours, ask, then download,
+replace themselves and restart. **Check for Updates…** in **Settings › This
+instance** checks now; versions after 0.1.5 also have it in the account menu
+and, on macOS, in the app menu. Android opens the new APK; iOS opens the release
+page, to sideload the new IPA. The web app updates with your instance. Apps
 before 0.1.5 need one manual install of a newer release.
 
 ## Privacy

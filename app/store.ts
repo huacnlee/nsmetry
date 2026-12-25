@@ -218,6 +218,7 @@ async function endSession(reason: string | null) {
 export async function refreshAccount(): Promise<void> {
   try {
     const [m, s] = await Promise.all([api.me(), api.sites()]);
+    if (!m?.user || !Array.isArray(s?.sites)) return;
     batch(() => {
       me.set(m);
       user.set(m.user);

@@ -152,7 +152,11 @@ When you add an event through `track()`:
 1. Bump the version in `package.json`, `nsh.json` and `src/version.ts` together.
    CI fails when `package.json` and `src/version.ts` differ; the release
    workflow fails when the tag differs from `package.json` or `nsh.json`.
-2. Merge, then tag `vX.Y.Z` on `main` and push the tag.
+2. Merge, then tag `vX.Y.Z` on `main` and push the tag. The apps' update window
+   shows the release's notes as they are when the tag is built: to write them
+   yourself, create the draft first (`gh release create vX.Y.Z --draft
+   --notes-file <file>`) and publish it once the workflow has filled it.
+   Without a draft it shows GitHub's generated list.
 3. `.github/workflows/release.yml` builds and publishes: `nsmetry-web.tar.gz`
    (which deployments without NSH download, so every release needs it),
    `nsmetry-macos-arm64.zip`, `nsmetry-windows-x86_64.zip`,

@@ -30,6 +30,7 @@ import { SignIn } from "../signin";
 import { boot, currentSection, detailDepth, type Section, sessionPhase, setAppearance } from "../store";
 import { size, Skeleton, space, ToastHost } from "../ui";
 import { Gallery } from "../ui/gallery";
+import { installAppMenu } from "./app-menu";
 import { AccountMenu, CompareToggle, RangePicker, SiteSwitcher } from "./controls";
 import { Pages } from "./pages";
 import { Brand, Sidebar } from "./sidebar";
@@ -154,6 +155,7 @@ function Booting() {
 export function Root(props: { screens?: Partial<ScreenMap> }) {
   const screens: ScreenMap = { ...defaultScreens, ...(props.screens ?? {}) };
   if (hasWindow) currentWindow().set({ title: "NsMetry", titleBar: { style: "hidden", height: size.topBar } });
+  installAppMenu();
   void boot();
   void startTelemetry();
   startUpdateChecks();

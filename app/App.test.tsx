@@ -241,4 +241,14 @@ describe("shared state", () => {
     await app.waitUntil(() => breakdowns(app).some((r) => r.url.includes("cmp=1")));
     app.dispose();
   });
+
+  test("refreshAccount ignores malformed /api/sites payloads without throwing", async () => {
+    const app = await open("./App.tsx", {
+      storage: signedIn(),
+      network: server({ [`GET ${S}/api/sites`]: { body: {} } }),
+    });
+    await app.wait(200);
+    expect(app.storage()[`session:${S}`]).toContain("tok-1");
+    app.dispose();
+  });
 });

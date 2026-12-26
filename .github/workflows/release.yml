@@ -166,6 +166,8 @@ jobs:
       # signing key it is signed and also offers the app's code as a signed package.
       - name: Write the update manifest
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           NSH_PACKAGE_KEY: ${{ secrets.NSH_PACKAGE_KEY }}
           NSH_PACKAGE_CERT: ${{ secrets.NSH_PACKAGE_CERT }}
         run: |
@@ -173,7 +175,18 @@ jobs:
           shopt -s nullglob
           archives=(assets/nsmetry-"$version"-*.tar.gz assets/nsmetry-"$version"-*.zip)
           [ ${#archives[@]} -gt 0 ] || { echo "::error::no update archives (nsmetry-$version-*) among the assets"; exit 1; }
-          args=(--out "$RUNNER_TEMP/manifest" --link "android=https://github.com/$GITHUB_REPOSITORY/releases/latest/download/nsmetry-android.apk")
+          # What the update window shows: the release's own text when it was written before tagging, else GitHub's
+          # generated notes. Never release-notes.yml's section after the marker: it is for updating an instance.
+          notes="$RUNNER_TEMP/notes.md"
+          (gh release view "$GITHUB_REF_NAME" --json body --jq .body 2> /dev/null || true) \
+            | sed '/<!-- how-to-update -->/,$d' > "$notes"
+          grep -q '[^[:space:]]' "$notes" \
+            || gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body > "$notes"
+          # The archives' addresses name this tag, so a newer release cannot move them during a download. The iOS app
+          # is sideloaded: its link is the release page.
+          releases="https://github.com/$GITHUB_REPOSITORY/releases"
+          args=(--out "$RUNNER_TEMP/manifest" --notes "$notes" --base-url "$releases/download/$GITHUB_REF_NAME"
+            --link "android=$releases/latest/download/nsmetry-android.apk" --link "ios=$releases/latest")
           if [ -n "$NSH_PACKAGE_KEY" ] && [ -n "$NSH_PACKAGE_CERT" ]; then
             keys="$RUNNER_TEMP/keys"
             trap 'rm -rf "$keys"' EXIT

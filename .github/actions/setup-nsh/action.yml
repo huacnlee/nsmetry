@@ -1,6 +1,6 @@
 name: Set up nsh
 description: >
-  Puts on PATH the nsh CLI and the runtime for one target, from an NSH release (`version`, v0.9.0 by default), and the
+  Puts on PATH the nsh CLI and the runtime for one target, from an NSH release (`version`, v0.11.1 by default), and the
   toolchains `nsh` needs to build the app's native modules for that target (nsh-icon-lucide and the NsMetry
   NSH SDK are Rust nshms, so every check, test and package compiles Rust). Adapted from Noop's: NsMetry ships
   no Linux runtime of its own, so it takes every runtime as published and never builds NSH from source.
@@ -12,7 +12,7 @@ inputs:
     description: >
       The NSH release tag whose CLI and runtimes are used, or `nightly` for the current NSH nightly release.
       CI, the demo and the release all build with this one stable release.
-    default: v0.9.0
+    default: v0.11.1
 runs:
   using: composite
   steps:
@@ -37,10 +37,10 @@ runs:
     - if: inputs.target == 'android'
       shell: bash
       run: |
-        if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" > /dev/null || true
+        if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null || true
         fi
-        test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+        test -f "$ANDROID_HOME/platforms/android-36/android.jar"
 
     - id: rust
       shell: bash
@@ -58,23 +58,7 @@ runs:
       with:
         targets: ${{ steps.rust.outputs.targets }}
 
-    # On the web the nshms call the browser through wasm-bindgen, whose CLI must be the version nsh links;
-    # their C code needs an `ar` that knows WebAssembly objects (app/build-web.sh finds llvm-ar on PATH).
-    - id: wasm-bindgen
-      if: inputs.target == 'web'
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        REF: ${{ steps.setup-nsh.outputs.tag }}
-      run: |
-        version="$(gh api "repos/longbridge/nsh/contents/Cargo.toml?ref=$REF" -H 'Accept: application/vnd.github.raw' \
-          | sed -n 's/^wasm-bindgen = .*"=\([0-9.]*\)".*/\1/p' | head -1)"
-        [ -n "$version" ] || { echo "::error::no wasm-bindgen pin in longbridge/nsh's Cargo.toml at $REF"; exit 1; }
-        echo "version=$version" >> "$GITHUB_OUTPUT"
-    - if: inputs.target == 'web'
-      uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-bindgen-cli@${{ steps.wasm-bindgen.outputs.version }}
+    # The nshms' C code needs an `ar` that knows WebAssembly objects (app/build-web.sh finds llvm-ar on PATH).
     - if: inputs.target == 'web' && runner.os == 'Linux'
       shell: bash
       run: |
@@ -105,3 +89,17 @@ runs:
         key: nsh-app-rust-${{ runner.os }}-${{ runner.arch }}${{ steps.image.outputs.key }}-${{ inputs.target }}-${{ steps.setup-nsh.outputs.cachekey }}-${{ hashFiles('nsh.lock', 'sdk/nsh/Cargo.lock') }}
         restore-keys: |
           nsh-app-rust-${{ runner.os }}-${{ runner.arch }}${{ steps.image.outputs.key }}-${{ inputs.target }}-
+    # On the web the nshms call the browser through wasm-bindgen, whose CLI must be the version the app links. Since
+    # NSH 0.11 that is the newest 0.2 when nsh resolves the app's crates, so a cached lock must not keep an older one.
+    - id: wasm-bindgen
+      if: inputs.target == 'web'
+      shell: bash
+      run: |
+        rm -f ~/.nsh/builds/*/Cargo.lock
+        version="$(cargo info --color never --registry crates-io wasm-bindgen@0.2 | sed -n 's/^version: \([0-9.]*\).*/\1/p')"
+        [ -n "$version" ] || { echo "::error::crates.io names no wasm-bindgen 0.2"; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - if: inputs.target == 'web'
+      uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-bindgen-cli@${{ steps.wasm-bindgen.outputs.version }}

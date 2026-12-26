@@ -582,10 +582,13 @@ describe('visits, filters and the cube', () => {
   });
 
   it('counts the last half hour and shows the most recent pages', async () => {
-    const suffix = partsFor(now).suffix;
-    await insertPageview(suffix, { visitor: 'aaa', path: '/live', country: 'DE', minute: now.getUTCMinutes() });
+    // Half way through the minute: the query leaves out the last few seconds, whose events may still be
+    // arriving, so just after the minute turned it would not count this one yet.
+    const at = new Date(now);
+    at.setUTCSeconds(30, 0);
+    await insertPageview(partsFor(at).suffix, { visitor: 'aaa', path: '/live', country: 'DE', minute: at.getUTCMinutes() });
 
-    const realtime = await loadRealtime(db, 1, now);
+    const realtime = await loadRealtime(db, 1, at);
 
     expect(realtime.minutes).toHaveLength(30);
     // The newest bucket is the minute in progress — the one the panel exists to

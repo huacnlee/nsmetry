@@ -44,6 +44,8 @@ test("records screens and events, and flushes them when the app goes to the back
 test("going back to a page records it again", async () => {
   const bodies: Batch[] = [];
   const app = await open("./App.tsx", {
+    // Desktop draws the page's own header, with its Back button; iOS and Android use the system's.
+    platform: "linux",
     network: { [BATCH]: (request) => (bodies.push(JSON.parse(request.body ?? "{}") as Batch), { status: 204 }) },
   });
   await app.press("Open settings");

@@ -223,7 +223,8 @@ describe("shared state", () => {
   });
 
   test("switching the range reloads with the new range and remembers it", async () => {
-    const app = await open("./fixtures/breakdown.fixture.tsx", { storage: signedIn(), network: server() });
+    // Desktop: NSH 0.11's headless iOS puts the title of a page with a hidden header over these controls.
+    const app = await open("./fixtures/breakdown.fixture.tsx", { storage: signedIn(), network: server(), platform: "linux" });
     await app.waitFor("text:/pricing");
     expect(breakdowns(app).at(-1)!.url).toContain("range=7d");
     await app.press("id:range-30d");
@@ -233,7 +234,8 @@ describe("shared state", () => {
   });
 
   test("compare adds cmp=1", async () => {
-    const app = await open("./fixtures/breakdown.fixture.tsx", { storage: signedIn(), network: server() });
+    // Desktop, as above.
+    const app = await open("./fixtures/breakdown.fixture.tsx", { storage: signedIn(), network: server(), platform: "linux" });
     await app.waitFor("text:/pricing");
     await app.press("id:compare");
     await app.waitUntil(() => breakdowns(app).some((r) => r.url.includes("cmp=1")));
